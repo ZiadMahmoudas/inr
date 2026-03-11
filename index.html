@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeadViewer — Excel Data Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07090f;
+    --bg2: #0c1018;
+    --card: #101520;
+    --card2: #141c28;
+    --border: #1a2540;
+    --border2: #0f1a2e;
+    --blue: #3b82f6;
+    --cyan: #06b6d4;
+    --green: #10b981;
+    --rose: #f43f5e;
+    --amber: #f59e0b;
+    --violet: #8b5cf6;
+    --text: #e8edf5;
+    --text2: #8a9ab8;
+    --text3: #3d5070;
+    --font-head: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(59,130,246,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,.03) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  /* top glow */
+  body::after {
+    content: '';
+    position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+    width: 800px; height: 400px;
+    background: radial-gradient(ellipse, rgba(59,130,246,.07) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .wrap { max-width: 1300px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(7,9,15,.85); backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border2);
+    padding: 0 24px;
+  }
+  .nav-inner {
+    max-width: 1300px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 62px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 9px;
+    font-family: var(--font-head); font-weight: 800; font-size: 18px; color: var(--text);
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 32px; height: 32px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--blue), var(--violet));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; box-shadow: 0 0 18px rgba(59,130,246,.3);
+  }
+  .logo span { color: var(--blue); }
+  .nav-badge {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.2);
+    color: #34d399;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .nav-badge::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: #10b981; animation: pulse-dot 2s infinite;
+  }
+
+  /* ── HERO UPLOAD ZONE ── */
+  .hero { padding: 70px 0 50px; }
+  .hero-label {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--blue);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 18px;
+  }
+  .hero h1 {
+    font-family: var(--font-head); font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800; letter-spacing: -1.5px; line-height: 1.08;
+    text-align: center; margin-bottom: 14px;
+  }
+  .hero h1 .grad {
+    background: linear-gradient(135deg, #60a5fa, #06b6d4, #818cf8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .hero p {
+    text-align: center; color: var(--text2); font-size: 16px;
+    max-width: 460px; margin: 0 auto 44px; line-height: 1.65;
+  }
+
+  /* drop zone */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 20px;
+    background: rgba(59,130,246,.02);
+    max-width: 700px; margin: 0 auto;
+    padding: 52px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .25s;
+    position: relative; overflow: hidden;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: rgba(59,130,246,.5);
+    background: rgba(59,130,246,.06);
+    transform: translateY(-2px);
+    box-shadow: 0 20px 50px rgba(59,130,246,.1);
+  }
+  .drop-zone input { display: none; }
+  .dz-icon {
+    width: 64px; height: 64px; border-radius: 18px;
+    background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; margin: 0 auto 18px;
+    transition: transform .3s;
+  }
+  .drop-zone:hover .dz-icon { transform: scale(1.08); }
+  .dz-title { font-family: var(--font-head); font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .dz-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .dz-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 22px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue), var(--violet));
+    color: #fff; font-family: var(--font-head); font-weight: 700; font-size: 13px;
+    border: none; cursor: pointer; transition: all .2s;
+    box-shadow: 0 4px 16px rgba(59,130,246,.3);
+  }
+  .dz-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(59,130,246,.45); }
+  .dz-formats {
+    margin-top: 16px;
+    display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+  }
+  .dz-chip {
+    font-family: var(--font-mono); font-size: 11px;
+    padding: 3px 9px; border-radius: 6px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text3);
+  }
+
+  /* ── TOOLBAR ── */
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .toolbar-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; flex-wrap: wrap; }
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); opacity: .4; pointer-events: none; }
+  .search-input {
+    padding: 9px 12px 9px 34px; border-radius: 10px; width: 240px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-body); font-size: 13px;
+    outline: none; transition: all .2s;
+  }
+  .search-input:focus { border-color: rgba(59,130,246,.45); box-shadow: 0 0 0 3px rgba(59,130,246,.09); }
+  .search-input::placeholder { color: var(--text3); }
+
+  .filter-select {
+    padding: 9px 12px; border-radius: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--font-body); font-size: 13px;
+    outline: none; cursor: pointer; transition: border-color .2s;
+  }
+  .filter-select:focus { border-color: rgba(59,130,246,.4); }
+  .filter-select option { background: #101520; }
+
+  .count-badge {
+    font-family: var(--font-mono); font-size: 12px;
+    padding: 5px 12px; border-radius: 8px;
+    background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.18);
+    color: #60a5fa; white-space: nowrap;
+  }
+
+  .btn-export {
+    display: flex; align-items: center; gap: 7px;
+    padding: 9px 18px; border-radius: 10px;
+    background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.22);
+    color: #34d399; font-family: var(--font-head); font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all .2s; white-space: nowrap;
+  }
+  .btn-export:hover { background: rgba(16,185,129,.14); transform: translateY(-1px); }
+  .btn-export:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+
+  .btn-reset {
+    display: flex; align-items: center; gap: 6px;
+    padding: 9px 16px; border-radius: 10px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text2); font-size: 13px; cursor: pointer; transition: all .2s;
+  }
+  .btn-reset:hover { border-color: rgba(244,63,94,.3); color: #fb7185; background: rgba(244,63,94,.05); }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; margin-bottom: 22px;
+  }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 18px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s, background .2s;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; border-radius: 2px;
+  }
+  .stat-card.blue::before { background: linear-gradient(90deg,#3b82f6,#6366f1); }
+  .stat-card.green::before { background: linear-gradient(90deg,#10b981,#06b6d4); }
+  .stat-card.rose::before { background: linear-gradient(90deg,#f43f5e,#ec4899); }
+  .stat-card.amber::before { background: linear-gradient(90deg,#f59e0b,#f97316); }
+  .stat-card.violet::before { background: linear-gradient(90deg,#8b5cf6,#6366f1); }
+  .stat-card:hover { border-color: rgba(59,130,246,.2); background: var(--card2); }
+  .stat-label { font-size: 11px; color: var(--text3); margin-bottom: 8px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase; font-family: var(--font-mono); }
+  .stat-val { font-family: var(--font-head); font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -1px; }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 18px; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    background: rgba(12,16,24,.5); flex-wrap: wrap; gap: 10px;
+  }
+  .table-title { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+  .table-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+  .sheet-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .sheet-tab {
+    padding: 5px 14px; border-radius: 7px; font-size: 12px; font-weight: 600;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text3); cursor: pointer; transition: all .15s;
+    font-family: var(--font-head);
+  }
+  .sheet-tab.active {
+    background: rgba(59,130,246,.1); border-color: rgba(59,130,246,.3); color: #60a5fa;
+  }
+  .sheet-tab:hover:not(.active) { border-color: rgba(59,130,246,.2); color: var(--text2); }
+
+  .tbl-scroll { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: rgba(12,16,24,.4); }
+  th {
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 500;
+    letter-spacing: .8px; text-transform: uppercase; color: var(--text3);
+    padding: 13px 16px; border-bottom: 1px solid var(--border2);
+    white-space: nowrap; cursor: pointer; user-select: none;
+    transition: color .15s;
+  }
+  th:hover { color: var(--text2); }
+  th .sort-icon { margin-left: 4px; opacity: .4; font-size: 10px; }
+  th.sorted .sort-icon { opacity: 1; color: var(--blue); }
+
+  td {
+    padding: 12px 16px; border-bottom: 1px solid var(--border2);
+    font-size: 13px; color: var(--text2); vertical-align: middle;
+    max-width: 280px;
+  }
+  .td-val {
+    font-family: var(--font-mono); font-size: 12.5px;
+    color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .td-email { color: #60a5fa; }
+  .td-phone { color: #34d399; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(59,130,246,.025); }
+
+  .cell-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 7px;
+    background: var(--card2); border: 1px solid var(--border2);
+    font-family: var(--font-mono); font-size: 11px; color: var(--text3);
+  }
+
+  /* ── BADGE ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+  .badge-email { background: rgba(59,130,246,.1); color: #60a5fa; border: 1px solid rgba(59,130,246,.2); }
+  .badge-phone { background: rgba(16,185,129,.1); color: #34d399; border: 1px solid rgba(16,185,129,.2); }
+  .badge-text  { background: rgba(148,163,184,.07); color: #94a3b8; border: 1px solid rgba(148,163,184,.15); }
+  .badge-num   { background: rgba(245,158,11,.08); color: #fbbf24; border: 1px solid rgba(245,158,11,.18); }
+
+  /* ── PAGINATION ── */
+  .pagination {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 20px; border-top: 1px solid var(--border2);
+    background: rgba(12,16,24,.35); flex-wrap: wrap; gap: 10px;
+  }
+  .pg-info { font-size: 12px; color: var(--text3); }
+  .pg-btns { display: flex; gap: 4px; align-items: center; }
+  .pg-btn {
+    width: 30px; height: 30px; border-radius: 8px; display: flex;
+    align-items: center; justify-content: center;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text3); cursor: pointer; font-size: 13px; transition: all .15s;
+  }
+  .pg-btn:hover:not(:disabled) { border-color: rgba(59,130,246,.3); color: #60a5fa; }
+  .pg-btn.active { background: rgba(59,130,246,.1); border-color: rgba(59,130,246,.3); color: #60a5fa; font-weight: 700; }
+  .pg-btn:disabled { opacity: .25; cursor: not-allowed; }
+
+  /* ── EMPTY STATE ── */
+  .empty { text-align: center; padding: 60px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 14px; opacity: .5; }
+  .empty h3 { font-family: var(--font-head); font-size: 16px; color: var(--text2); margin-bottom: 7px; }
+  .empty p { font-size: 13px; line-height: 1.6; }
+
+  /* ── COL TYPE DETECTOR HIGHLIGHT ── */
+  .col-email { color: #60a5fa !important; }
+  .col-phone { color: #34d399 !important; }
+
+  /* ── FOOTER ── */
+  footer {
+    margin-top: 60px; padding: 28px 24px;
+    border-top: 1px solid var(--border2);
+    text-align: center; font-size: 12px; color: var(--text3);
+  }
+
+  /* animations */
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+
+  .fade-up { animation: fadeUp .35s ease forwards; }
+  .spinner { display:inline-block; animation: spin .8s linear infinite; }
+
+  /* responsive */
+  @media(max-width:640px) {
+    .hero h1 { font-size: 30px; }
+    .search-input { width: 100%; }
+    .toolbar { flex-direction: column; align-items: stretch; }
+    .toolbar-left { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a class="logo" href="#">
+      <div class="logo-icon">⚡</div>
+      Lead<span>Viewer</span>
+    </a>
+    <div class="nav-badge">Live · Data Ready</div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<div class="wrap">
+
+  <!-- UPLOAD SECTION -->
+  <section class="hero" id="upload-section">
+    <div class="hero-label">⬆ Excel Importer</div>
+    <h1>Drop your Excel file,<br><span class="grad">see your data instantly.</span></h1>
+    <p>Upload any .xlsx or .xls file — all sheets load automatically. Filter, search, and export cleaned data in seconds.</p>
+
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+      <div class="dz-icon">📊</div>
+      <div class="dz-title">Drop your file here</div>
+      <div class="dz-sub">or click to browse your computer</div>
+      <button class="dz-btn" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+        📂 Choose File
+      </button>
+      <div class="dz-formats">
+        <span class="dz-chip">.xlsx</span>
+        <span class="dz-chip">.xls</span>
+        <span class="dz-chip">.csv</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA SECTION (hidden until file loaded) -->
+  <section id="data-section" style="display:none; padding-bottom: 60px;">
+
+    <!-- STATS -->
+    <div class="stats-row" id="statsRow"></div>
+
+    <!-- TOOLBAR -->
+    <div class="toolbar" id="toolbar">
+      <div class="toolbar-left">
+        <div class="search-wrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <input class="search-input" type="text" id="searchInput" placeholder="Search anything..." oninput="applyFilters()" />
+        </div>
+        <select class="filter-select" id="colFilter" onchange="applyFilters()">
+          <option value="">All Columns</option>
+        </select>
+        <select class="filter-select" id="typeFilter" onchange="applyFilters()">
+          <option value="">All Types</option>
+          <option value="email">📧 Emails only</option>
+          <option value="phone">📱 Phones only</option>
+        </select>
+        <span class="count-badge" id="countBadge">0 records</span>
+      </div>
+      <button class="btn-export" id="exportBtn" onclick="exportData()" disabled>
+        ⬇ Export Excel
+      </button>
+      <button class="btn-reset" onclick="resetAll()">
+        ✕ Reset
+      </button>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <div>
+          <div class="table-title" id="tableTitle">Data Table</div>
+          <div class="table-sub" id="tableSub"></div>
+        </div>
+        <div class="sheet-tabs" id="sheetTabs"></div>
+      </div>
+      <div class="tbl-scroll">
+        <table id="dataTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination" style="display:none">
+        <span class="pg-info" id="pgInfo"></span>
+        <div class="pg-btns" id="pgBtns"></div>
+      </div>
+    </div>
+
+  </section>
+
+</div>
+
+<footer>
+  LeadViewer · Upload Excel → View & Export · All processing happens in your browser — no data is sent anywhere.
+</footer>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+let workbook = null;
+let sheets = {}; // { sheetName: [ {col:val,...} ] }
+let currentSheet = '';
+let filteredData = [];
+let page = 1;
+const PAGE_SIZE = 20;
+let sortCol = null, sortDir = 'asc';
+
+// ── DETECT COLUMN TYPE ─────────────────────────────────────────
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[\d\s\-().]{7,20}$/;
+
+function detectType(val) {
+  const s = String(val || '').trim();
+  if (EMAIL_RE.test(s)) return 'email';
+  if (PHONE_RE.test(s) && /\d{6,}/.test(s.replace(/\D/g,''))) return 'phone';
+  if (!isNaN(s) && s !== '') return 'number';
+  return 'text';
+}
+
+function colTypeFromRows(rows, col) {
+  let emailCount = 0, phoneCount = 0, total = 0;
+  for (const r of rows.slice(0,50)) {
+    const v = r[col];
+    if (v == null || v === '') continue;
+    total++;
+    const t = detectType(v);
+    if (t === 'email') emailCount++;
+    if (t === 'phone') phoneCount++;
+  }
+  if (total === 0) return 'text';
+  if (emailCount / total > 0.5) return 'email';
+  if (phoneCount / total > 0.5) return 'phone';
+  return 'text';
+}
+
+// ── FILE INPUT ─────────────────────────────────────────────────
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) handleFile(file);
+});
+
+// drag-drop
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      workbook = XLSX.read(data, { type: 'array', cellDates: true });
+      sheets = {};
+      workbook.SheetNames.forEach(name => {
+        const ws = workbook.Sheets[name];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        sheets[name] = rows;
+      });
+      currentSheet = workbook.SheetNames[0];
+      showDataSection(file.name);
+    } catch(err) {
+      alert('Could not read file: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showDataSection(filename) {
+  document.getElementById('upload-section').style.display = 'none';
+  const ds = document.getElementById('data-section');
+  ds.style.display = 'block';
+  ds.classList.add('fade-up');
+
+  buildSheetTabs();
+  buildColFilter();
+  renderStats();
+  applyFilters();
+
+  document.getElementById('tableTitle').textContent = filename;
+}
+
+// ── SHEET TABS ─────────────────────────────────────────────────
+function buildSheetTabs() {
+  const container = document.getElementById('sheetTabs');
+  container.innerHTML = '';
+  Object.keys(sheets).forEach(name => {
+    const btn = document.createElement('button');
+    btn.className = 'sheet-tab' + (name === currentSheet ? ' active' : '');
+    btn.textContent = name;
+    btn.onclick = () => {
+      currentSheet = name;
+      document.querySelectorAll('.sheet-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      buildColFilter();
+      page = 1; sortCol = null;
+      applyFilters();
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ── COL FILTER ─────────────────────────────────────────────────
+function buildColFilter() {
+  const sel = document.getElementById('colFilter');
+  sel.innerHTML = '<option value="">All Columns</option>';
+  const rows = sheets[currentSheet] || [];
+  if (!rows.length) return;
+  Object.keys(rows[0]).forEach(col => {
+    const opt = document.createElement('option');
+    opt.value = col; opt.textContent = col;
+    sel.appendChild(opt);
+  });
+}
+
+// ── STATS ──────────────────────────────────────────────────────
+function renderStats() {
+  const rows = sheets[currentSheet] || [];
+  if (!rows.length) { document.getElementById('statsRow').innerHTML = ''; return; }
+
+  const cols = Object.keys(rows[0]);
+  let emails = 0, phones = 0;
+  rows.forEach(r => {
+    cols.forEach(c => {
+      const t = detectType(r[c]);
+      if (t === 'email') emails++;
+      if (t === 'phone') phones++;
+    });
+  });
+
+  const cards = [
+    { label: 'Total Rows', val: rows.length, color: 'blue' },
+    { label: 'Columns', val: cols.length, color: 'violet' },
+    { label: 'Email Values', val: emails, color: 'blue' },
+    { label: 'Phone Values', val: phones, color: 'green' },
+    { label: 'Sheets', val: Object.keys(sheets).length, color: 'amber' },
+  ];
+
+  document.getElementById('statsRow').innerHTML = cards.map(c => `
+    <div class="stat-card ${c.color}">
+      <div class="stat-label">${c.label}</div>
+      <div class="stat-val">${c.val.toLocaleString()}</div>
+    </div>
+  `).join('');
+}
+
+// ── FILTER + SEARCH ────────────────────────────────────────────
+function applyFilters() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const colF = document.getElementById('colFilter').value;
+  const typeF = document.getElementById('typeFilter').value;
+  const rows = sheets[currentSheet] || [];
+
+  filteredData = rows.filter(row => {
+    // search
+    if (q) {
+      const haystack = colF
+        ? String(row[colF] || '').toLowerCase()
+        : Object.values(row).join(' ').toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    // type filter
+    if (typeF) {
+      const targetCols = colF ? [colF] : Object.keys(row);
+      const found = targetCols.some(c => detectType(row[c]) === typeF);
+      if (!found) return false;
+    }
+    return true;
+  });
+
+  // sort
+  if (sortCol) {
+    filteredData.sort((a, b) => {
+      const av = String(a[sortCol] || ''), bv = String(b[sortCol] || '');
+      return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+    });
+  }
+
+  page = 1;
+  document.getElementById('countBadge').textContent = `${filteredData.length.toLocaleString()} records`;
+  document.getElementById('exportBtn').disabled = filteredData.length === 0;
+  renderTable();
+}
+
+// ── TABLE RENDER ───────────────────────────────────────────────
+function renderTable() {
+  const rows = sheets[currentSheet] || [];
+  const cols = rows.length ? Object.keys(rows[0]) : [];
+
+  // detect col types once
+  const colTypes = {};
+  cols.forEach(c => { colTypes[c] = colTypeFromRows(rows, c); });
+
+  // HEAD
+  document.getElementById('tableHead').innerHTML = `
+    <tr>
+      <th style="width:50px;text-align:center">#</th>
+      ${cols.map(c => `
+        <th onclick="doSort('${c.replace(/'/g,"\\'")}'')" class="${sortCol === c ? 'sorted' : ''}">
+          ${c}
+          ${colTypes[c] === 'email' ? ' 📧' : colTypes[c] === 'phone' ? ' 📱' : ''}
+          <span class="sort-icon">${sortCol === c ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
+        </th>
+      `).join('')}
+    </tr>`;
+
+  // BODY
+  const start = (page - 1) * PAGE_SIZE;
+  const pageRows = filteredData.slice(start, start + PAGE_SIZE);
+
+  if (pageRows.length === 0) {
+    document.getElementById('tableBody').innerHTML = `
+      <tr><td colspan="${cols.length + 1}">
+        <div class="empty">
+          <div class="empty-icon">🔍</div>
+          <h3>No results found</h3>
+          <p>Try adjusting your search or filters</p>
+        </div>
+      </td></tr>`;
+  } else {
+    document.getElementById('tableBody').innerHTML = pageRows.map((row, i) => `
+      <tr>
+        <td style="text-align:center"><span class="cell-num">${start + i + 1}</span></td>
+        ${cols.map(c => {
+          const v = row[c] ?? '';
+          const t = detectType(v);
+          let cls = 'td-val';
+          let badge = '';
+          if (t === 'email') { cls += ' td-email'; badge = `<span class="badge badge-email" style="margin-left:6px">email</span>`; }
+          else if (t === 'phone') { cls += ' td-phone'; badge = `<span class="badge badge-phone" style="margin-left:6px">phone</span>`; }
+          return `<td title="${String(v).replace(/"/g,'&quot;')}"><span class="${cls}">${String(v).slice(0, 60)}${String(v).length > 60 ? '…' : ''}</span>${badge}</td>`;
+        }).join('')}
+      </tr>`).join('');
+  }
+
+  // PAGINATION
+  renderPagination();
+
+  // SUB
+  document.getElementById('tableSub').textContent =
+    `${filteredData.length} rows · ${cols.length} columns · Sheet: ${currentSheet}`;
+}
+
+// ── SORT ───────────────────────────────────────────────────────
+function doSort(col) {
+  if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortCol = col; sortDir = 'asc'; }
+  applyFilters();
+}
+
+// ── PAGINATION ─────────────────────────────────────────────────
+function renderPagination() {
+  const total = filteredData.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const pg = document.getElementById('pagination');
+  const info = document.getElementById('pgInfo');
+  const btns = document.getElementById('pgBtns');
+
+  if (total <= PAGE_SIZE) { pg.style.display = 'none'; return; }
+  pg.style.display = 'flex';
+
+  const start = (page - 1) * PAGE_SIZE + 1;
+  const end = Math.min(page * PAGE_SIZE, total);
+  info.textContent = `Showing ${start}–${end} of ${total}`;
+
+  let html = `<button class="pg-btn" onclick="goPage(${page - 1})" ${page === 1 ? 'disabled' : ''}>‹</button>`;
+  // show pages
+  const range = pageRange(page, totalPages);
+  range.forEach(p => {
+    if (p === '…') html += `<button class="pg-btn" disabled>…</button>`;
+    else html += `<button class="pg-btn ${p === page ? 'active' : ''}" onclick="goPage(${p})">${p}</button>`;
+  });
+  html += `<button class="pg-btn" onclick="goPage(${page + 1})" ${page === totalPages ? 'disabled' : ''}>›</button>`;
+  btns.innerHTML = html;
+}
+
+function pageRange(current, total) {
+  if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, '…', total];
+  if (current >= total - 3) return [1, '…', total-4, total-3, total-2, total-1, total];
+  return [1, '…', current - 1, current, current + 1, '…', total];
+}
+
+function goPage(p) {
+  const totalPages = Math.ceil(filteredData.length / PAGE_SIZE);
+  if (p < 1 || p > totalPages) return;
+  page = p;
+  renderTable();
+  document.querySelector('.table-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── EXPORT ─────────────────────────────────────────────────────
+function exportData() {
+  if (!filteredData.length) return;
+  const ws = XLSX.utils.json_to_sheet(filteredData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Filtered Data');
+  const ts = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `leadviewer_export_${ts}.xlsx`);
+}
+
+// ── RESET ──────────────────────────────────────────────────────
+function resetAll() {
+  workbook = null; sheets = {}; currentSheet = '';
+  filteredData = []; page = 1; sortCol = null; sortDir = 'asc';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('data-section').style.display = 'none';
+  document.getElementById('upload-section').style.display = 'block';
+}
+
+</script>
+<script>
+
+(function() {
+
+    'use strict';
+
+    document.addEventListener('contextmenu', function(e) {
+
+        e.preventDefault();
+
+    });
+
+    document.addEventListener('keydown', function(e) {
+
+        if (e.key === 'F12' || e.keyCode === 123) {
+
+            e.preventDefault();
+
+            return false;
+
+        }
+
+        if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) {
+
+            e.preventDefault();
+
+            return false;
+
+        }
+
+   if (e.ctrlKey && (e.key === 'u' || e.keyCode === 85)) {
+
+        e.preventDefault();
+
+        return false;
+
+    }
+
+    });
+
+    const devToolsCheck = function() {
+
+        if (window.console && window.console.time) {
+
+                (function() {
+
+                    (function() {
+
+                        debugger;
+
+                    }).apply(this, ['alwaysOn']);
+
+                })();
+
+         
+
+        }
+
+    };
+
+    
+
+    setInterval(devToolsCheck, 1000);
+
+    document.addEventListener('copy', function(e) {
+
+        e.preventDefault();
+
+    });
+
+})();
+</script>
+</body>
+</html>
